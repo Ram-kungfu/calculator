@@ -127,7 +127,6 @@
       filter: brightness(1.25);
     }
 
-    /* हरे ऑपरेटर बटन (÷ × − +) */
     .btn-calc.op {
       background: #2c2c2e;
       color: #4ade80;
@@ -135,7 +134,6 @@
       font-weight: 400;
     }
 
-    /* बराबर (=) बटन — हरा भरा हुआ */
     .btn-calc.equals {
       background: #22c55e;
       color: #000;
@@ -143,14 +141,12 @@
       font-weight: 700;
     }
 
-    /* लाल C बटन */
     .btn-calc.clear-btn {
       color: #ef4444;
       font-size: 30px;
       font-weight: 500;
     }
 
-    /* ब्रैकेट और % हरे रंग में */
     .btn-calc.green-fn {
       color: #4ade80;
       font-size: 27px;
@@ -393,7 +389,6 @@
       font-size: 14px;
     }
 
-    /* Modal Preview */
     #previewModal {
       display: none;
       position: fixed;
@@ -437,7 +432,6 @@
 
   <!-- ================= REAL CALCULATOR SCREEN ================= -->
   <div id="calculatorView">
-    <!-- ऊपर के आइकॉन जैसे फोटो में है -->
     <div class="calc-top-icons">
       <div class="icon-group">
         <button class="calc-icon" onclick="clearHistory()" title="History">🕒</button>
@@ -455,31 +449,26 @@
     </div>
 
     <div class="calc-keypad">
-      <!-- Row 1: C, ( ), %, ÷ -->
       <button class="btn-calc clear-btn" onclick="clearCalc()">C</button>
       <button class="btn-calc green-fn" onclick="appendCalc('(')">( )</button>
       <button class="btn-calc green-fn" onclick="appendCalc('%')">%</button>
       <button class="btn-calc op" onclick="appendCalc('/')">÷</button>
 
-      <!-- Row 2: 7, 8, 9, × -->
       <button class="btn-calc" onclick="appendCalc('7')">7</button>
       <button class="btn-calc" onclick="appendCalc('8')">8</button>
       <button class="btn-calc" onclick="appendCalc('9')">9</button>
       <button class="btn-calc op" onclick="appendCalc('*')">×</button>
 
-      <!-- Row 3: 4, 5, 6, − -->
       <button class="btn-calc" onclick="appendCalc('4')">4</button>
       <button class="btn-calc" onclick="appendCalc('5')">5</button>
       <button class="btn-calc" onclick="appendCalc('6')">6</button>
       <button class="btn-calc op" onclick="appendCalc('-')">−</button>
 
-      <!-- Row 4: 1, 2, 3, + -->
       <button class="btn-calc" onclick="appendCalc('1')">1</button>
       <button class="btn-calc" onclick="appendCalc('2')">2</button>
       <button class="btn-calc" onclick="appendCalc('3')">3</button>
       <button class="btn-calc op" onclick="appendCalc('+')">+</button>
 
-      <!-- Row 5: +/-, 0, ., = -->
       <button class="btn-calc green-fn" onclick="toggleSign()">+/−</button>
       <button class="btn-calc" onclick="appendCalc('0')">0</button>
       <button class="btn-calc" onclick="appendCalc('.')">.</button>
@@ -502,7 +491,6 @@
     </div>
 
     <div class="vault-content">
-      <!-- FILES TAB -->
       <div id="filesTab" class="tab-panel active">
         <div class="card">
           <h3>फोटो, वीडियो या कोई भी फ़ाइल छुपाएँ</h3>
@@ -513,7 +501,6 @@
         <div id="filesList" class="media-grid"></div>
       </div>
 
-      <!-- CONTACTS TAB -->
       <div id="contactsTab" class="tab-panel">
         <div class="card">
           <h3>सीक्रेट मोबाइल नंबर जोड़ें</h3>
@@ -524,7 +511,6 @@
         <div id="contactsList"></div>
       </div>
 
-      <!-- NOTES TAB -->
       <div id="notesTab" class="tab-panel">
         <div class="card">
           <h3>सीक्रेट नोट / पासवर्ड लिखें</h3>
@@ -535,13 +521,12 @@
         <div id="notesList"></div>
       </div>
 
-      <!-- SETTINGS TAB -->
       <div id="settingsTab" class="tab-panel">
         <div class="card">
           <h3>सीक्रेट पिन (PIN) बदलें</h3>
           <input type="password" id="newPinInput" placeholder="नया पिन डालें (4 से 12 अंक)" inputmode="numeric">
           <button class="btn-primary" onclick="changePin()">PIN अपडेट करें</button>
-          <p class="status-note" id="pinMsg">मौजूदा Default PIN: 1234</p>
+          <p class="status-note" id="pinMsg">पहली बार कैलकुलेटर में अपना मनपसंद पासवर्ड (4-12 अंक) डालकर '=' दबाएँ, फिर दोबारा डालकर कन्फर्म करें।</p>
         </div>
         <div class="card">
           <h3>स्टोरेज जानकारी</h3>
@@ -553,7 +538,6 @@
     </div>
   </div>
 
-  <!-- FULLSCREEN MEDIA PREVIEW MODAL -->
   <div id="previewModal">
     <button class="close-modal" onclick="closePreview()">बंद करें ✕</button>
     <div id="previewContainer"></div>
@@ -565,8 +549,9 @@
     let currentExpr = "";
     let db = null;
 
+    // पासवर्ड सेट है या नहीं (पहली बार कोई डिफ़ॉल्ट पिन नहीं)
     function getSavedPin() {
-      return localStorage.getItem(PIN_KEY) || "1234";
+      return localStorage.getItem(PIN_KEY);
     }
 
     /* ================= REAL CALCULATOR LOGIC ================= */
@@ -580,7 +565,6 @@
     function appendCalc(char) {
       if (currentExpr === "Error") currentExpr = "";
 
-      // '(' और ')' वाला बटन दबाने पर स्मार्ट ब्रैकेट
       if (char === '(') {
         const lastChar = currentExpr.slice(-1);
         if (currentExpr === "" || "+-*/(".includes(lastChar)) {
@@ -595,7 +579,6 @@
       updateCalcDisplay(currentExpr.replace(/\*/g, "×").replace(/\//g, "÷"));
     }
 
-    // + / − sign बदलने के लिए
     function toggleSign() {
       if (!currentExpr || currentExpr === "Error") return;
       const match = currentExpr.match(/(\d+\.?\d*)$/);
@@ -632,18 +615,29 @@
     function calculateResult() {
       if (!currentExpr) return;
 
-      // Check Secret PIN unlock
-      if (currentExpr === getSavedPin()) {
-        clearCalc();
-        openVault();
-        return;
+      const savedPin = getSavedPin();
+
+      // पहली बार: 4 से 12 अंकों का कोई भी नंबर डालकर '=' दबाने पर नया पासवर्ड सेट होगा
+      if (!savedPin) {
+        if (/^\d{4,12}$/.test(currentExpr)) {
+          const firstPin = currentExpr;
+          clearCalc();
+          setupNewPin(firstPin);
+          return;
+        }
+      } else {
+        // अगली बार: सही पासवर्ड डालकर '=' दबाने पर वॉल्ट खुलेगा
+        if (currentExpr === savedPin) {
+          clearCalc();
+          openVault();
+          return;
+        }
       }
 
       try {
         let sanitized = currentExpr.replace(/%/g, "/100");
         sanitized = sanitized.replace(/[^0-9+\-*/.()]/g, "");
 
-        // अगर ब्रैकेट अधूरे हैं तो बंद करें
         const openCount = (sanitized.match(/\(/g) || []).length;
         const closeCount = (sanitized.match(/\)/g) || []).length;
         for (let i = 0; i < openCount - closeCount; i++) sanitized += ")";
@@ -661,6 +655,30 @@
         currentExpr = "Error";
         updateCalcDisplay("Error");
       }
+    }
+
+    /* ================= पहली बार पासवर्ड सेट करना (दो बार पूछेगा) ================= */
+    function setupNewPin(firstPin) {
+      const secondPin = prompt("नया पासवर्ड दोबारा डालें (Confirm करें):\n\n(पहले डाला गया: " + "*".repeat(firstPin.length) + ")");
+
+      if (secondPin === null) {
+        alert("सेटअप रद्द कर दिया गया।");
+        return;
+      }
+
+      const trimmed = secondPin.trim();
+      if (!/^\d{4,12}$/.test(trimmed)) {
+        alert("❌ पासवर्ड 4 से 12 अंकों का नंबर ही होना चाहिए।");
+        return;
+      }
+
+      if (trimmed !== firstPin) {
+        alert("❌ दोनों पासवर्ड मेल नहीं खा रहे! कृपया फिर से कोशिश करें।");
+        return;
+      }
+
+      localStorage.setItem(PIN_KEY, trimmed);
+      alert("✅ आपका नया सीक्रेट पासवर्ड सेट हो गया!\n\nअब इसी नंबर को कैलकुलेटर में डालकर '=' दबाने पर वॉल्ट खुलेगा।");
     }
 
     /* ================= VAULT NAVIGATION ================= */
@@ -816,35 +834,56 @@
     }
 
     /* ================= EXPORT TO GALLERY (SECURE RESTORE) ================= */
-/* ================= EXPORT TO GALLERY (SECURE RESTORE) ================= */
-async function exportToGallery(id) {
-  try {
-    const items = await dbGetAll("files");
-    const item = items.find(f => f.id === id);
-    if (!item) {
-      alert("फ़ाइल नहीं मिली");
-      return;
+    async function exportToGallery(id) {
+      try {
+        const items = await dbGetAll("files");
+        const item = items.find(f => f.id === id);
+        if (!item) {
+          alert("फ़ाइल नहीं मिली");
+          return;
+        }
+
+        const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ ध्यान दें: वापस भेजने के बाद इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault के अंदर आपकी फ़ाइल सुरक्षित रहेगी।`;
+        if (!confirm(confirmMsg)) return;
+
+        const url = URL.createObjectURL(item.blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = item.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        alert("✅ फ़ाइल डाउनलोड / गैलरी में सेव हो गई!\n\nनाम: " + item.name);
+
+      } catch (err) {
+        alert("❌ Error: " + err.message);
+      }
     }
 
-    const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ ध्यान दें: वापस भेजने के बाद इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault के अंदर आपकी फ़ाइल सुरक्षित रहेगी।`;
-    if (!confirm(confirmMsg)) return;
+    async function deleteFile(id) {
+      if (!confirm("क्या आप इस फ़ाइल को vault से हमेशा के लिए हटाना चाहते हैं?")) return;
+      await dbDelete("files", id);
+      await loadFiles();
+    }
 
-    // फ़ाइल को सीधे डाउनलोड/गैलरी में सेव करें
-    const url = URL.createObjectURL(item.blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = item.name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    function openPreview(url, type) {
+      const modal = document.getElementById("previewModal");
+      const container = document.getElementById("previewContainer");
+      container.innerHTML = "";
+      if (type === "image") {
+        container.innerHTML = `<img src="${url}" alt="preview">`;
+      } else if (type === "video") {
+        container.innerHTML = `<video src="${url}" controls autoplay></video>`;
+      }
+      modal.style.display = "flex";
+    }
 
-    alert("✅ फ़ाइल डाउनलोड / गैलरी में सेव हो गई!\n\nनाम: " + item.name);
-
-  } catch (err) {
-    alert("❌ Error: " + err.message);
-  }
-}
+    function closePreview() {
+      document.getElementById("previewModal").style.display = "none";
+      document.getElementById("previewContainer").innerHTML = "";
+    }
 
     /* ================= CONTACTS HANDLER ================= */
     async function saveContact() {
