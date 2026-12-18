@@ -1,11 +1,982 @@
-webView.setWebViewClient(new WebViewClient() {
-    @Override
-    public boolean shouldOverrideUrlLoading(WebView view, String url) {
-        if (url.startsWith("tel:")) {
-            Intent intent = new Intent(Intent.ACTION_DIAL, Uri.parse(url));
-            startActivity(intent);
-            return true;
-        }
-        return false;
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Calculator</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
     }
-});
+
+    body {
+      background-color: #000;
+      color: #fff;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ================= REAL CALCULATOR UI ================= */
+    #calculatorView {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 12px 18px 16px;
+      background: #000;
+    }
+
+    .calc-top-icons {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 6px 8px;
+      color: #cbd5e1;
+      font-size: 20px;
+    }
+
+    .calc-top-icons .icon-group {
+      display: flex;
+      gap: 26px;
+      align-items: center;
+    }
+
+    .calc-icon {
+      background: transparent;
+      border: none;
+      color: #e2e8f0;
+      font-size: 21px;
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .calc-icon.backspace {
+      color: #4ade80;
+      font-size: 22px;
+    }
+
+    .calc-divider {
+      height: 1px;
+      background: #334155;
+      margin: 2px 0 14px;
+    }
+
+    .calc-display {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-end;
+      padding: 10px 6px 18px;
+      word-break: break-all;
+      min-height: 120px;
+    }
+
+    #calcExpression {
+      font-size: 22px;
+      color: #94a3b8;
+      min-height: 28px;
+      margin-bottom: 8px;
+      text-align: right;
+    }
+
+    #calcResult {
+      font-size: 58px;
+      font-weight: 300;
+      color: #fff;
+      line-height: 1.1;
+      text-align: right;
+    }
+
+    .calc-keypad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      padding-bottom: 6px;
+    }
+
+    .btn-calc {
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      border: none;
+      font-size: 28px;
+      font-weight: 400;
+      cursor: pointer;
+      background: #2c2c2e;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.12s, transform 0.08s;
+    }
+
+    .btn-calc:active {
+      transform: scale(0.92);
+      filter: brightness(1.25);
+    }
+
+    /* हरे ऑपरेटर बटन (÷ × − +) */
+    .btn-calc.op {
+      background: #2c2c2e;
+      color: #4ade80;
+      font-size: 32px;
+      font-weight: 400;
+    }
+
+    /* बराबर (=) बटन — हरा भरा हुआ */
+    .btn-calc.equals {
+      background: #22c55e;
+      color: #000;
+      font-size: 34px;
+      font-weight: 700;
+    }
+
+    /* लाल C बटन */
+    .btn-calc.clear-btn {
+      color: #ef4444;
+      font-size: 30px;
+      font-weight: 500;
+    }
+
+    /* ब्रैकेट और % हरे रंग में */
+    .btn-calc.green-fn {
+      color: #4ade80;
+      font-size: 27px;
+    }
+
+    /* ================= VAULT UI ================= */
+    #vaultView {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+      max-width: 600px;
+      margin: 0 auto;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+
+    .vault-header {
+      background: #1e293b;
+      padding: 14px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #334155;
+    }
+
+    .vault-header h2 {
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-lock {
+      background: #ef4444;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .vault-tabs {
+      display: flex;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 12px 4px;
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+
+    .tab-btn.active {
+      color: #38bdf8;
+      border-bottom-color: #38bdf8;
+      background: #0f172a44;
+    }
+
+    .vault-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+
+    .card h3 {
+      font-size: 15px;
+      margin-bottom: 10px;
+      color: #38bdf8;
+    }
+
+    input[type="text"],
+    input[type="tel"],
+    input[type="password"],
+    textarea {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      outline: none;
+    }
+
+    input:focus, textarea:focus {
+      border-color: #38bdf8;
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 11px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-primary:active {
+      background: #0369a1;
+    }
+
+    .file-upload-label {
+      display: block;
+      text-align: center;
+      background: #0284c7;
+      color: #fff;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 8px;
+    }
+
+    #fileInput {
+      display: none;
+    }
+
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .media-item {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .media-preview {
+      width: 100%;
+      height: 130px;
+      object-fit: cover;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 36px;
+    }
+
+    .media-info {
+      padding: 8px;
+      font-size: 12px;
+    }
+
+    .media-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+      color: #e2e8f0;
+    }
+
+    .item-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .btn-sm {
+      flex: 1;
+      padding: 6px;
+      border: none;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    .btn-dl { background: #10b981; color: #fff; }
+    .btn-del { background: #ef4444; color: #fff; }
+    .btn-call { background: #22c55e; color: #fff; }
+
+    .list-item {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .list-item-text {
+      flex: 1;
+      word-break: break-word;
+    }
+
+    .list-item-title {
+      font-weight: 600;
+      font-size: 15px;
+      margin-bottom: 3px;
+    }
+
+    .list-item-sub {
+      font-size: 13px;
+      color: #94a3b8;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: #64748b;
+      padding: 24px 10px;
+      font-size: 14px;
+    }
+
+    /* Modal Preview */
+    #previewModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.92);
+      z-index: 1000;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    #previewModal img, #previewModal video {
+      max-width: 100%;
+      max-height: 80vh;
+      border-radius: 8px;
+    }
+
+    .close-modal {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      background: #ef4444;
+      color: #fff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: #94a3b8;
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= REAL CALCULATOR SCREEN ================= -->
+  <div id="calculatorView">
+    <!-- ऊपर के आइकॉन जैसे फोटो में है -->
+    <div class="calc-top-icons">
+      <div class="icon-group">
+        <button class="calc-icon" onclick="clearHistory()" title="History">🕒</button>
+        <button class="calc-icon" onclick="appendCalc('(')" title="Unit/Ruler">📏</button>
+        <button class="calc-icon" onclick="appendCalc('%')" title="Scientific">🧮</button>
+      </div>
+      <button class="calc-icon backspace" onclick="backspaceCalc()" title="Backspace">⌫</button>
+    </div>
+
+    <div class="calc-divider"></div>
+
+    <div class="calc-display">
+      <div id="calcExpression"></div>
+      <div id="calcResult">0</div>
+    </div>
+
+    <div class="calc-keypad">
+      <!-- Row 1: C, ( ), %, ÷ -->
+      <button class="btn-calc clear-btn" onclick="clearCalc()">C</button>
+      <button class="btn-calc green-fn" onclick="appendCalc('(')">( )</button>
+      <button class="btn-calc green-fn" onclick="appendCalc('%')">%</button>
+      <button class="btn-calc op" onclick="appendCalc('/')">÷</button>
+
+      <!-- Row 2: 7, 8, 9, × -->
+      <button class="btn-calc" onclick="appendCalc('7')">7</button>
+      <button class="btn-calc" onclick="appendCalc('8')">8</button>
+      <button class="btn-calc" onclick="appendCalc('9')">9</button>
+      <button class="btn-calc op" onclick="appendCalc('*')">×</button>
+
+      <!-- Row 3: 4, 5, 6, − -->
+      <button class="btn-calc" onclick="appendCalc('4')">4</button>
+      <button class="btn-calc" onclick="appendCalc('5')">5</button>
+      <button class="btn-calc" onclick="appendCalc('6')">6</button>
+      <button class="btn-calc op" onclick="appendCalc('-')">−</button>
+
+      <!-- Row 4: 1, 2, 3, + -->
+      <button class="btn-calc" onclick="appendCalc('1')">1</button>
+      <button class="btn-calc" onclick="appendCalc('2')">2</button>
+      <button class="btn-calc" onclick="appendCalc('3')">3</button>
+      <button class="btn-calc op" onclick="appendCalc('+')">+</button>
+
+      <!-- Row 5: +/-, 0, ., = -->
+      <button class="btn-calc green-fn" onclick="toggleSign()">+/−</button>
+      <button class="btn-calc" onclick="appendCalc('0')">0</button>
+      <button class="btn-calc" onclick="appendCalc('.')">.</button>
+      <button class="btn-calc equals" onclick="calculateResult()">=</button>
+    </div>
+  </div>
+
+  <!-- ================= SECRET VAULT SCREEN ================= -->
+  <div id="vaultView">
+    <div class="vault-header">
+      <h2>🔒 Secret Vault</h2>
+      <button class="btn-lock" onclick="lockVault()">लॉक करें</button>
+    </div>
+
+    <div class="vault-tabs">
+      <button class="tab-btn active" onclick="switchTab('filesTab', this)">📁 फ़ाइलें</button>
+      <button class="tab-btn" onclick="switchTab('contactsTab', this)">📞 नंबर</button>
+      <button class="tab-btn" onclick="switchTab('notesTab', this)">📝 नोट्स</button>
+      <button class="tab-btn" onclick="switchTab('settingsTab', this)">⚙️ सेटिंग</button>
+    </div>
+
+    <div class="vault-content">
+      <!-- FILES TAB -->
+      <div id="filesTab" class="tab-panel active">
+        <div class="card">
+          <h3>फोटो, वीडियो या कोई भी फ़ाइल छुपाएँ</h3>
+          <label for="fileInput" class="file-upload-label">+ फ़ाइल / फोटो / वीडियो जोड़ें</label>
+          <input type="file" id="fileInput" multiple onchange="handleFileUpload(event)">
+          <p class="status-note">🔒 यह डेटा 100% प्राइवेट (IndexedDB) में छुपा रहता है। गैलरी या डाउनलोड में कुछ नहीं दिखेगा। वापस गैलरी में भेजने के लिए "📤 भेजें" बटन दबाएँ।</p>
+        </div>
+        <div id="filesList" class="media-grid"></div>
+      </div>
+
+      <!-- CONTACTS TAB -->
+      <div id="contactsTab" class="tab-panel">
+        <div class="card">
+          <h3>सीक्रेट मोबाइल नंबर जोड़ें</h3>
+          <input type="text" id="contactName" placeholder="नाम लिखें (जैसे: राजू भाई)">
+          <input type="tel" id="contactPhone" placeholder="मोबाइल नंबर (जैसे: 9876543210)">
+          <button class="btn-primary" onclick="saveContact()">नंबर सेव करें</button>
+        </div>
+        <div id="contactsList"></div>
+      </div>
+
+      <!-- NOTES TAB -->
+      <div id="notesTab" class="tab-panel">
+        <div class="card">
+          <h3>सीक्रेट नोट / पासवर्ड लिखें</h3>
+          <input type="text" id="noteTitle" placeholder="टाइटल (जैसे: बैंक डिटेल / पासवर्ड)">
+          <textarea id="noteBody" rows="3" placeholder="यहाँ अपनी गुप्त जानकारी लिखें..."></textarea>
+          <button class="btn-primary" onclick="saveNote()">नोट सेव करें</button>
+        </div>
+        <div id="notesList"></div>
+      </div>
+
+      <!-- SETTINGS TAB -->
+      <div id="settingsTab" class="tab-panel">
+        <div class="card">
+          <h3>सीक्रेट पिन (PIN) बदलें</h3>
+          <input type="password" id="newPinInput" placeholder="नया पिन डालें (4 से 12 अंक)" inputmode="numeric">
+          <button class="btn-primary" onclick="changePin()">PIN अपडेट करें</button>
+          <p class="status-note" id="pinMsg">मौजूदा Default PIN: 1234</p>
+        </div>
+        <div class="card">
+          <h3>स्टोरेज जानकारी</h3>
+          <p class="status-note">• कैलकुलेटर में PIN डालकर <b>=</b> दबाने से यह लॉकर खुलता है।<br>
+          • <b>लॉक करें</b> बटन दबाते ही यह वापस कैलकुलेटर बन जाता है।<br>
+          • यहाँ रखी फाइलें गैलरी में नहीं दिखतीं। जब चाहें <b>📤 भेजें</b> दबाकर गैलरी में वापस ला सकते हैं।</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FULLSCREEN MEDIA PREVIEW MODAL -->
+  <div id="previewModal">
+    <button class="close-modal" onclick="closePreview()">बंद करें ✕</button>
+    <div id="previewContainer"></div>
+  </div>
+
+  <script>
+    /* ================= CONFIG & STATE ================= */
+    const PIN_KEY = "vault_secret_pin_v1";
+    let currentExpr = "";
+    let db = null;
+
+    function getSavedPin() {
+      return localStorage.getItem(PIN_KEY) || "1234";
+    }
+
+    /* ================= REAL CALCULATOR LOGIC ================= */
+    const exprEl = document.getElementById("calcExpression");
+    const resEl = document.getElementById("calcResult");
+
+    function updateCalcDisplay(val) {
+      resEl.textContent = val || "0";
+    }
+
+    function appendCalc(char) {
+      if (currentExpr === "Error") currentExpr = "";
+
+      // '(' और ')' वाला बटन दबाने पर स्मार्ट ब्रैकेट
+      if (char === '(') {
+        const lastChar = currentExpr.slice(-1);
+        if (currentExpr === "" || "+-*/(".includes(lastChar)) {
+          currentExpr += "(";
+        } else {
+          currentExpr += "*(";
+        }
+      } else {
+        currentExpr += char;
+      }
+
+      updateCalcDisplay(currentExpr.replace(/\*/g, "×").replace(/\//g, "÷"));
+    }
+
+    // + / − sign बदलने के लिए
+    function toggleSign() {
+      if (!currentExpr || currentExpr === "Error") return;
+      const match = currentExpr.match(/(\d+\.?\d*)$/);
+      if (match) {
+        const num = match[1];
+        const start = currentExpr.length - num.length;
+        const before = currentExpr.slice(0, start);
+        if (before.endsWith("-")) {
+          currentExpr = before.slice(0, -1) + num;
+        } else {
+          currentExpr = before + "-" + num;
+        }
+      } else {
+        currentExpr += "-";
+      }
+      updateCalcDisplay(currentExpr.replace(/\*/g, "×").replace(/\//g, "÷"));
+    }
+
+    function clearCalc() {
+      currentExpr = "";
+      exprEl.textContent = "";
+      updateCalcDisplay("0");
+    }
+
+    function clearHistory() {
+      exprEl.textContent = "";
+    }
+
+    function backspaceCalc() {
+      currentExpr = currentExpr.slice(0, -1);
+      updateCalcDisplay(currentExpr.replace(/\*/g, "×").replace(/\//g, "÷") || "0");
+    }
+
+    function calculateResult() {
+      if (!currentExpr) return;
+
+      // Check Secret PIN unlock
+      if (currentExpr === getSavedPin()) {
+        clearCalc();
+        openVault();
+        return;
+      }
+
+      try {
+        let sanitized = currentExpr.replace(/%/g, "/100");
+        sanitized = sanitized.replace(/[^0-9+\-*/.()]/g, "");
+
+        // अगर ब्रैकेट अधूरे हैं तो बंद करें
+        const openCount = (sanitized.match(/\(/g) || []).length;
+        const closeCount = (sanitized.match(/\)/g) || []).length;
+        for (let i = 0; i < openCount - closeCount; i++) sanitized += ")";
+
+        const result = Function('"use strict";return (' + sanitized + ')')();
+        exprEl.textContent = currentExpr.replace(/\*/g, "×").replace(/\//g, "÷") + " =";
+        if (result === Infinity || isNaN(result)) {
+          currentExpr = "Error";
+          updateCalcDisplay("Error");
+        } else {
+          currentExpr = String(Number(result.toFixed(8)));
+          updateCalcDisplay(currentExpr);
+        }
+      } catch (e) {
+        currentExpr = "Error";
+        updateCalcDisplay("Error");
+      }
+    }
+
+    /* ================= VAULT NAVIGATION ================= */
+    function openVault() {
+      document.getElementById("calculatorView").style.display = "none";
+      document.getElementById("vaultView").style.display = "flex";
+      refreshAllVaultData();
+    }
+
+    function lockVault() {
+      document.getElementById("vaultView").style.display = "none";
+      document.getElementById("calculatorView").style.display = "flex";
+      clearCalc();
+    }
+
+    function switchTab(tabId, btnEl) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(tabId).classList.add("active");
+      btnEl.classList.add("active");
+    }
+
+    function changePin() {
+      const val = document.getElementById("newPinInput").value.trim();
+      const msg = document.getElementById("pinMsg");
+      if (!/^\d{4,12}$/.test(val)) {
+        msg.textContent = "कृपया केवल 4 से 12 अंकों का नंबर डालें।";
+        msg.style.color = "#f87171";
+        return;
+      }
+      localStorage.setItem(PIN_KEY, val);
+      document.getElementById("newPinInput").value = "";
+      msg.textContent = "नया PIN सफलतापूर्वक सेव हो गया!";
+      msg.style.color = "#4ade80";
+    }
+
+    /* ================= INDEXED DB (OFFLINE STORAGE) ================= */
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open("CalcVaultDB_v1", 1);
+
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains("files")) {
+            database.createObjectStore("files", { keyPath: "id", autoIncrement: true });
+          }
+          if (!database.objectStoreNames.contains("contacts")) {
+            database.createObjectStore("contacts", { keyPath: "id", autoIncrement: true });
+          }
+          if (!database.objectStoreNames.contains("notes")) {
+            database.createObjectStore("notes", { keyPath: "id", autoIncrement: true });
+          }
+        };
+
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+
+        request.onerror = (e) => reject(e);
+      });
+    }
+
+    function dbAdd(storeName, data) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        const req = tx.objectStore(storeName).add(data);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbGetAll(storeName) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readonly");
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function dbDelete(storeName, id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        const req = tx.objectStore(storeName).delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function refreshAllVaultData() {
+      if (!db) await initDB();
+      await loadFiles();
+      await loadContacts();
+      await loadNotes();
+    }
+
+    /* ================= FILES HANDLER ================= */
+    async function handleFileUpload(event) {
+      const files = event.target.files;
+      if (!files.length) return;
+      if (!db) await initDB();
+
+      for (const file of files) {
+        await dbAdd("files", {
+          name: file.name,
+          type: file.type || "application/octet-stream",
+          size: file.size,
+          blob: file,
+          date: new Date().toLocaleDateString("hi-IN")
+        });
+      }
+      event.target.value = "";
+      await loadFiles();
+    }
+
+    async function loadFiles() {
+      const container = document.getElementById("filesList");
+      const items = await dbGetAll("files");
+      container.innerHTML = "";
+
+      if (items.length === 0) {
+        container.innerHTML = '<div class="empty-msg" style="grid-column:span 2;">अभी कोई फ़ाइल सेव नहीं है।</div>';
+        return;
+      }
+
+      items.reverse().forEach(item => {
+        const url = URL.createObjectURL(item.blob);
+        const card = document.createElement("div");
+        card.className = "media-item";
+
+        let previewHTML = "";
+        if (item.type.startsWith("image/")) {
+          previewHTML = `<img src="${url}" class="media-preview" onclick="openPreview('${url}', 'image')" alt="img">`;
+        } else if (item.type.startsWith("video/")) {
+          previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'video')" style="cursor:pointer;">🎬</div>`;
+        } else {
+          previewHTML = `<div class="media-preview">📄</div>`;
+        }
+
+        card.innerHTML = `
+          ${previewHTML}
+          <div class="media-info">
+            <div class="media-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
+            <div class="item-actions">
+              <button class="btn-sm btn-dl" onclick="exportToGallery(${item.id})" title="Gallery में भेजें">📤 भेजें</button>
+              <button class="btn-sm btn-del" onclick="deleteFile(${item.id})">🗑️ हटाएँ</button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    /* ================= EXPORT TO GALLERY (SECURE RESTORE) ================= */
+    async function exportToGallery(id) {
+      try {
+        const items = await dbGetAll("files");
+        const item = items.find(f => f.id === id);
+        if (!item) {
+          alert("फ़ाइल नहीं मिली");
+          return;
+        }
+
+        const confirmMsg = `क्या आप "${item.name}" को फोन की Gallery में वापस भेजना चाहते हैं?\n\n` +
+                           `⚠️ ध्यान दें: गैलरी में भेजने के बाद इसे कोई भी देख सकेगा।\n` +
+                           `✅ Vault के अंदर आपकी फ़ाइल सुरक्षित रहेगी।`;
+        if (!confirm(confirmMsg)) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const dataUrl = e.target.result;
+          const base64 = dataUrl.split(",")[1];
+          const mimeType = item.type || "application/octet-stream";
+
+          // Android Native Bridge check
+          if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.saveToGallery === "function") {
+            const result = AndroidBridge.saveToGallery(base64, item.name, mimeType);
+            alert(result);
+          } else {
+            // Browser fallback
+            alert("⚠️ यह सुविधा APK ऐप में ही काम करती है। ब्राउज़र में फ़ाइल डाउनलोड हो रही है।");
+            const a = document.createElement("a");
+            a.href = dataUrl;
+            a.download = item.name;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+          }
+        };
+        reader.onerror = function() {
+          alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
+        };
+        reader.readAsDataURL(item.blob);
+
+      } catch (err) {
+        alert("❌ Error: " + err.message);
+      }
+    }
+
+    async function deleteFile(id) {
+      if (!confirm("क्या आप इस फ़ाइल को vault से हमेशा के लिए हटाना चाहते हैं?")) return;
+      await dbDelete("files", id);
+      await loadFiles();
+    }
+
+    function openPreview(url, type) {
+      const modal = document.getElementById("previewModal");
+      const container = document.getElementById("previewContainer");
+      container.innerHTML = "";
+      if (type === "image") {
+        container.innerHTML = `<img src="${url}" alt="preview">`;
+      } else if (type === "video") {
+        container.innerHTML = `<video src="${url}" controls autoplay></video>`;
+      }
+      modal.style.display = "flex";
+    }
+
+    function closePreview() {
+      document.getElementById("previewModal").style.display = "none";
+      document.getElementById("previewContainer").innerHTML = "";
+    }
+
+    /* ================= CONTACTS HANDLER ================= */
+    async function saveContact() {
+      const name = document.getElementById("contactName").value.trim();
+      const phone = document.getElementById("contactPhone").value.trim();
+      if (!name || !phone) return;
+      if (!db) await initDB();
+      await dbAdd("contacts", { name, phone });
+      document.getElementById("contactName").value = "";
+      document.getElementById("contactPhone").value = "";
+      await loadContacts();
+    }
+
+    async function loadContacts() {
+      const container = document.getElementById("contactsList");
+      const items = await dbGetAll("contacts");
+      container.innerHTML = "";
+
+      if (items.length === 0) {
+        container.innerHTML = '<div class="empty-msg">अभी कोई सीक्रेट नंबर सेव नहीं है।</div>';
+        return;
+      }
+
+      items.reverse().forEach(c => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `
+          <div class="list-item-text">
+            <div class="list-item-title">${escapeHtml(c.name)}</div>
+            <div class="list-item-sub">${escapeHtml(c.phone)}</div>
+          </div>
+          <div class="item-actions" style="flex-direction:column; min-width:70px;">
+            <a href="tel:${encodeURIComponent(c.phone)}" class="btn-sm btn-call">कॉल</a>
+            <button class="btn-sm btn-del" onclick="deleteContact(${c.id})">हटाएँ</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function deleteContact(id) {
+      await dbDelete("contacts", id);
+      await loadContacts();
+    }
+
+    /* ================= NOTES HANDLER ================= */
+    async function saveNote() {
+      const title = document.getElementById("noteTitle").value.trim();
+      const body = document.getElementById("noteBody").value.trim();
+      if (!title && !body) return;
+      if (!db) await initDB();
+      await dbAdd("notes", { title: title || "बिना टाइटल", body, date: new Date().toLocaleDateString("hi-IN") });
+      document.getElementById("noteTitle").value = "";
+      document.getElementById("noteBody").value = "";
+      await loadNotes();
+    }
+
+    async function loadNotes() {
+      const container = document.getElementById("notesList");
+      const items = await dbGetAll("notes");
+      container.innerHTML = "";
+
+      if (items.length === 0) {
+        container.innerHTML = '<div class="empty-msg">अभी कोई सीक्रेट नोट सेव नहीं है।</div>';
+        return;
+      }
+
+      items.reverse().forEach(n => {
+        const div = document.createElement("div");
+        div.className = "list-item";
+        div.innerHTML = `
+          <div class="list-item-text">
+            <div class="list-item-title">${escapeHtml(n.title)}</div>
+            <div class="list-item-sub" style="white-space:pre-wrap; margin-top:4px;">${escapeHtml(n.body)}</div>
+          </div>
+          <button class="btn-sm btn-del" style="flex:0 0 auto; padding:8px 12px;" onclick="deleteNote(${n.id})">हटाएँ</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function deleteNote(id) {
+      await dbDelete("notes", id);
+      await loadNotes();
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // Initialize DB on load
+    initDB().catch(err => console.error("DB Init Error:", err));
+  </script>
+</body>
+</html>
