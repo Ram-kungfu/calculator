@@ -816,73 +816,35 @@
     }
 
     /* ================= EXPORT TO GALLERY (SECURE RESTORE) ================= */
-    async function exportToGallery(id) {
-      try {
-        const items = await dbGetAll("files");
-        const item = items.find(f => f.id === id);
-        if (!item) {
-          alert("फ़ाइल नहीं मिली");
-          return;
-        }
-
-        const confirmMsg = `क्या आप "${item.name}" को फोन की Gallery में वापस भेजना चाहते हैं?\n\n` +
-                           `⚠️ ध्यान दें: गैलरी में भेजने के बाद इसे कोई भी देख सकेगा।\n` +
-                           `✅ Vault के अंदर आपकी फ़ाइल सुरक्षित रहेगी।`;
-        if (!confirm(confirmMsg)) return;
-
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          const dataUrl = e.target.result;
-          const base64 = dataUrl.split(",")[1];
-          const mimeType = item.type || "application/octet-stream";
-
-          // Android Native Bridge check
-          if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.saveToGallery === "function") {
-            const result = AndroidBridge.saveToGallery(base64, item.name, mimeType);
-            alert(result);
-          } else {
-            // Browser fallback
-            alert("⚠️ यह सुविधा APK ऐप में ही काम करती है। ब्राउज़र में फ़ाइल डाउनलोड हो रही है।");
-            const a = document.createElement("a");
-            a.href = dataUrl;
-            a.download = item.name;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-          }
-        };
-        reader.onerror = function() {
-          alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
-        };
-        reader.readAsDataURL(item.blob);
-
-      } catch (err) {
-        alert("❌ Error: " + err.message);
-      }
+/* ================= EXPORT TO GALLERY (SECURE RESTORE) ================= */
+async function exportToGallery(id) {
+  try {
+    const items = await dbGetAll("files");
+    const item = items.find(f => f.id === id);
+    if (!item) {
+      alert("फ़ाइल नहीं मिली");
+      return;
     }
 
-    async function deleteFile(id) {
-      if (!confirm("क्या आप इस फ़ाइल को vault से हमेशा के लिए हटाना चाहते हैं?")) return;
-      await dbDelete("files", id);
-      await loadFiles();
-    }
+    const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ ध्यान दें: वापस भेजने के बाद इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault के अंदर आपकी फ़ाइल सुरक्षित रहेगी।`;
+    if (!confirm(confirmMsg)) return;
 
-    function openPreview(url, type) {
-      const modal = document.getElementById("previewModal");
-      const container = document.getElementById("previewContainer");
-      container.innerHTML = "";
-      if (type === "image") {
-        container.innerHTML = `<img src="${url}" alt="preview">`;
-      } else if (type === "video") {
-        container.innerHTML = `<video src="${url}" controls autoplay></video>`;
-      }
-      modal.style.display = "flex";
-    }
+    // फ़ाइल को सीधे डाउनलोड/गैलरी में सेव करें
+    const url = URL.createObjectURL(item.blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = item.name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
 
-    function closePreview() {
-      document.getElementById("previewModal").style.display = "none";
-      document.getElementById("previewContainer").innerHTML = "";
-    }
+    alert("✅ फ़ाइल डाउनलोड / गैलरी में सेव हो गई!\n\nनाम: " + item.name);
+
+  } catch (err) {
+    alert("❌ Error: " + err.message);
+  }
+}
 
     /* ================= CONTACTS HANDLER ================= */
     async function saveContact() {
