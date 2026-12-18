@@ -24,6 +24,14 @@ jobs:
         with:
           gradle-version: 8.2
 
+      # ✅ यह नया स्टेप बाहर वाले res को सही जगह कॉपी करेगा
+      - name: Fix res folder path
+        run: |
+          mkdir -p app/src/main/res
+          if [ -d "res" ]; then
+            cp -r res/* app/src/main/res/
+          fi
+
       - name: Build Debug APK
         run: gradle assembleDebug --no-daemon
 
