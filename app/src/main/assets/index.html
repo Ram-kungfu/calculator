@@ -2,7 +2,7 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes">
   <title>Calculator</title>
   <style>
     * {
@@ -318,6 +318,7 @@
       align-items: center;
       justify-content: center;
       font-size: 36px;
+      cursor: pointer;
     }
 
     .media-info {
@@ -335,12 +336,14 @@
 
     .item-actions {
       display: flex;
-      gap: 6px;
+      gap: 5px;
+      flex-wrap: wrap;
     }
 
     .btn-sm {
       flex: 1;
-      padding: 6px;
+      min-width: 45px;
+      padding: 6px 4px;
       border: none;
       border-radius: 6px;
       font-size: 11px;
@@ -348,11 +351,13 @@
       cursor: pointer;
       text-align: center;
       text-decoration: none;
+      color: #fff;
     }
 
-    .btn-dl { background: #10b981; color: #fff; }
-    .btn-del { background: #ef4444; color: #fff; }
-    .btn-call { background: #22c55e; color: #fff; }
+    .btn-dl { background: #10b981; }
+    .btn-share { background: #6366f1; }
+    .btn-del { background: #ef4444; }
+    .btn-call { background: #22c55e; }
 
     .list-item {
       background: #1e293b;
@@ -389,11 +394,12 @@
       font-size: 14px;
     }
 
+    /* ================= ENHANCED PREVIEW MODAL ================= */
     #previewModal {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.92);
+      background: rgba(0, 0, 0, 0.96);
       z-index: 1000;
       flex-direction: column;
       align-items: center;
@@ -401,10 +407,84 @@
       padding: 16px;
     }
 
-    #previewModal img, #previewModal video {
+    #previewContainer {
+      width: 100%;
+      height: 80vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+    }
+
+    #previewContainer img {
       max-width: 100%;
-      max-height: 80vh;
+      max-height: 100%;
       border-radius: 8px;
+      transition: transform 0.15s ease-out;
+      transform-origin: center center;
+      touch-action: pan-x pan-y pinch-zoom;
+    }
+
+    #previewContainer video {
+      max-width: 100%;
+      max-height: 100%;
+      border-radius: 8px;
+    }
+
+    .audio-player-box,
+    .apk-info-box {
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 14px;
+      border: 1px solid #334155;
+      width: 92%;
+      max-width: 400px;
+      text-align: center;
+    }
+
+    .audio-player-box .audio-name,
+    .apk-info-box .apk-name {
+      font-size: 15px;
+      margin-bottom: 14px;
+      color: #38bdf8;
+      word-break: break-all;
+    }
+
+    .apk-icon-big {
+      font-size: 60px;
+      margin-bottom: 12px;
+    }
+
+    .apk-meta {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 14px;
+    }
+
+    .audio-player-box audio {
+      width: 100%;
+      outline: none;
+    }
+
+    .zoom-controls {
+      display: flex;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .zoom-btn {
+      background: #334155;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .zoom-btn:active {
+      background: #475569;
     }
 
     .close-modal {
@@ -418,6 +498,7 @@
       border-radius: 8px;
       font-weight: 600;
       cursor: pointer;
+      z-index: 1001;
     }
 
     .status-note {
@@ -493,10 +574,10 @@
     <div class="vault-content">
       <div id="filesTab" class="tab-panel active">
         <div class="card">
-          <h3>फोटो, वीडियो या कोई भी फ़ाइल छुपाएँ</h3>
-          <label for="fileInput" class="file-upload-label">+ फ़ाइल / फोटो / वीडियो जोड़ें</label>
+          <h3>फोटो, वीडियो, ऑडियो, APK या कोई भी फ़ाइल छुपाएँ</h3>
+          <label for="fileInput" class="file-upload-label">+ फ़ाइल / फोटो / वीडियो / ऑडियो / APK जोड़ें</label>
           <input type="file" id="fileInput" multiple onchange="handleFileUpload(event)">
-          <p class="status-note">🔒 यह डेटा 100% प्राइवेट (IndexedDB) में छुपा रहता है। गैलरी या डाउनलोड में कुछ नहीं दिखेगा। वापस गैलरी में भेजने के लिए "📤 भेजें" बटन दबाएँ।</p>
+          <p class="status-note">🔒 यह डेटा 100% प्राइवेट (IndexedDB) में छुपा रहता है। APK फ़ाइल भी छुपाई जा सकती है—जब चाहें "📤 सेव" दबाकर डाउनलोड करके इंस्टॉल करें।</p>
         </div>
         <div id="filesList" class="media-grid"></div>
       </div>
@@ -532,15 +613,21 @@
           <h3>स्टोरेज जानकारी</h3>
           <p class="status-note">• कैलकुलेटर में PIN डालकर <b>=</b> दबाने से यह लॉकर खुलता है।<br>
           • <b>लॉक करें</b> बटन दबाते ही यह वापस कैलकुलेटर बन जाता है।<br>
-          • यहाँ रखी फाइलें गैलरी में नहीं दिखतीं। जब चाहें <b>📤 भेजें</b> दबाकर गैलरी में वापस ला सकते हैं।</p>
+          • यहाँ रखी फाइलें गैलरी में नहीं दिखतीं। जब चाहें <b>📤 सेव</b> या <b>🔗 शेयर</b> दबाकर बाहर भेज सकते हैं।</p>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- FULLSCREEN MEDIA PREVIEW MODAL -->
   <div id="previewModal">
     <button class="close-modal" onclick="closePreview()">बंद करें ✕</button>
     <div id="previewContainer"></div>
+    <div id="zoomControls" class="zoom-controls" style="display:none;">
+      <button class="zoom-btn" onclick="zoomImage(-0.25)">➖ ज़ूम आउट</button>
+      <button class="zoom-btn" onclick="resetZoom()">🔄 रिसेट</button>
+      <button class="zoom-btn" onclick="zoomImage(0.25)">➕ ज़ूम इन</button>
+    </div>
   </div>
 
   <script>
@@ -549,7 +636,9 @@
     let currentExpr = "";
     let db = null;
 
-    // पासवर्ड सेट है या नहीं (पहली बार कोई डिफ़ॉल्ट पिन नहीं)
+    let currentImgScale = 1;
+    let activePreviewImg = null;
+
     function getSavedPin() {
       return localStorage.getItem(PIN_KEY);
     }
@@ -617,7 +706,6 @@
 
       const savedPin = getSavedPin();
 
-      // पहली बार: 4 से 12 अंकों का कोई भी नंबर डालकर '=' दबाने पर नया पासवर्ड सेट होगा
       if (!savedPin) {
         if (/^\d{4,12}$/.test(currentExpr)) {
           const firstPin = currentExpr;
@@ -626,7 +714,6 @@
           return;
         }
       } else {
-        // अगली बार: सही पासवर्ड डालकर '=' दबाने पर वॉल्ट खुलेगा
         if (currentExpr === savedPin) {
           clearCalc();
           openVault();
@@ -657,7 +744,7 @@
       }
     }
 
-    /* ================= पहली बार पासवर्ड सेट करना (दो बार पूछेगा) ================= */
+    /* ================= पहली बार पासवर्ड सेट करना ================= */
     function setupNewPin(firstPin) {
       const secondPin = prompt("नया पासवर्ड दोबारा डालें (Confirm करें):\n\n(पहले डाला गया: " + "*".repeat(firstPin.length) + ")");
 
@@ -715,7 +802,7 @@
       msg.style.color = "#4ade80";
     }
 
-    /* ================= INDEXED DB (OFFLINE STORAGE) ================= */
+    /* ================= INDEXED DB ================= */
     function initDB() {
       return new Promise((resolve, reject) => {
         const request = indexedDB.open("CalcVaultDB_v1", 1);
@@ -776,7 +863,7 @@
       await loadNotes();
     }
 
-    /* ================= FILES HANDLER ================= */
+    /* ================= FILES HANDLER (IMAGE / VIDEO / AUDIO / APK / DOCS) ================= */
     async function handleFileUpload(event) {
       const files = event.target.files;
       if (!files.length) return;
@@ -795,6 +882,12 @@
       await loadFiles();
     }
 
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / 1048576).toFixed(1) + " MB";
+    }
+
     async function loadFiles() {
       const container = document.getElementById("filesList");
       const items = await dbGetAll("files");
@@ -811,10 +904,16 @@
         card.className = "media-item";
 
         let previewHTML = "";
+        const isApk = item.name.toLowerCase().endsWith(".apk") || item.type === "application/vnd.android.package-archive";
+
         if (item.type.startsWith("image/")) {
           previewHTML = `<img src="${url}" class="media-preview" onclick="openPreview('${url}', 'image')" alt="img">`;
         } else if (item.type.startsWith("video/")) {
-          previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'video')" style="cursor:pointer;">🎬</div>`;
+          previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'video')">🎬</div>`;
+        } else if (item.type.startsWith("audio/") || item.name.match(/\.(mp3|m4a|wav|ogg|aac|opus|amr)$/i)) {
+          previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'audio', '${escapeHtml(item.name)}')">🎵</div>`;
+        } else if (isApk) {
+          previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'apk', '${escapeHtml(item.name)}', ${item.size})">📦</div>`;
         } else {
           previewHTML = `<div class="media-preview">📄</div>`;
         }
@@ -824,8 +923,9 @@
           <div class="media-info">
             <div class="media-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
             <div class="item-actions">
-              <button class="btn-sm btn-dl" onclick="exportToGallery(${item.id})" title="Gallery में भेजें">📤 भेजें</button>
-              <button class="btn-sm btn-del" onclick="deleteFile(${item.id})">🗑️ हटाएँ</button>
+              <button class="btn-sm btn-dl" onclick="exportToGallery(${item.id})" title="Gallery/Downloads में भेजें">📤 सेव</button>
+              <button class="btn-sm btn-share" onclick="shareFile(${item.id})" title="शेयर करें">🔗 शेयर</button>
+              <button class="btn-sm btn-del" onclick="deleteFile(${item.id})" title="हटाएँ">🗑️ हटाएँ</button>
             </div>
           </div>
         `;
@@ -833,17 +933,14 @@
       });
     }
 
-    /* ================= EXPORT TO GALLERY (SECURE RESTORE) ================= */
+    /* ================= EXPORT TO GALLERY ================= */
     async function exportToGallery(id) {
       try {
         const items = await dbGetAll("files");
         const item = items.find(f => f.id === id);
-        if (!item) {
-          alert("फ़ाइल नहीं मिली");
-          return;
-        }
+        if (!item) return alert("फ़ाइल नहीं मिली");
 
-        const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ ध्यान दें: वापस भेजने के बाद इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault के अंदर आपकी फ़ाइल सुरक्षित रहेगी।`;
+        const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault में ओरिजिनल सुरक्षित रहेगी।`;
         if (!confirm(confirmMsg)) return;
 
         const url = URL.createObjectURL(item.blob);
@@ -856,9 +953,43 @@
         setTimeout(() => URL.revokeObjectURL(url), 5000);
 
         alert("✅ फ़ाइल डाउनलोड / गैलरी में सेव हो गई!\n\nनाम: " + item.name);
-
       } catch (err) {
         alert("❌ Error: " + err.message);
+      }
+    }
+
+    /* ================= SHARE FILE ================= */
+    async function shareFile(id) {
+      try {
+        const items = await dbGetAll("files");
+        const item = items.find(f => f.id === id);
+        if (!item) return alert("फ़ाइल नहीं मिली");
+
+        const file = new File([item.blob], item.name, { type: item.type || "application/octet-stream" });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: item.name,
+            text: "Vault से साझा की गई फ़ाइल"
+          });
+        } else {
+          const url = URL.createObjectURL(item.blob);
+          if (navigator.share) {
+            await navigator.share({
+              title: item.name,
+              text: "फ़ाइल: " + item.name,
+              url: url
+            });
+          } else {
+            await navigator.clipboard.writeText(url);
+            alert("✅ फ़ाइल लिंक कॉपी हो गया है, अब आप इसे कहीं भी पेस्ट करके शेयर कर सकते हैं।");
+          }
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          alert("❌ शेयर करने में समस्या: " + err.message);
+        }
       }
     }
 
@@ -868,21 +999,95 @@
       await loadFiles();
     }
 
-    function openPreview(url, type) {
+    /* ================= PREVIEW WITH ZOOM, AUDIO PLAYER & APK INFO ================= */
+    function openPreview(url, type, name = "", size = 0) {
       const modal = document.getElementById("previewModal");
       const container = document.getElementById("previewContainer");
+      const zoomControls = document.getElementById("zoomControls");
+
       container.innerHTML = "";
+      zoomControls.style.display = "none";
+      currentImgScale = 1;
+      activePreviewImg = null;
+
       if (type === "image") {
-        container.innerHTML = `<img src="${url}" alt="preview">`;
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = "preview";
+        container.appendChild(img);
+        activePreviewImg = img;
+        zoomControls.style.display = "flex";
+        setupPinchZoom(img);
       } else if (type === "video") {
-        container.innerHTML = `<video src="${url}" controls autoplay></video>`;
+        container.innerHTML = `<video src="${url}" controls autoplay playsinline></video>`;
+      } else if (type === "audio") {
+        container.innerHTML = `
+          <div class="audio-player-box">
+            <div class="audio-name">🎵 ${escapeHtml(name)}</div>
+            <audio src="${url}" controls autoplay></audio>
+          </div>
+        `;
+      } else if (type === "apk") {
+        container.innerHTML = `
+          <div class="apk-info-box">
+            <div class="apk-icon-big">📦</div>
+            <div class="apk-name">${escapeHtml(name)}</div>
+            <div class="apk-meta">Android Application (APK)<br>साइज़: ${formatBytes(size)}</div>
+            <p class="status-note">इसे इंस्टॉल करने या किसी को भेजने के लिए नीचे <b>"📤 सेव"</b> बटन दबाकर Downloads में निकालें।</p>
+          </div>
+        `;
+      } else {
+        container.innerHTML = `<div style="color:#94a3b8;">इस फ़ाइल का प्रीव्यू उपलब्ध नहीं है।</div>`;
       }
+
       modal.style.display = "flex";
+    }
+
+    function zoomImage(delta) {
+      if (!activePreviewImg) return;
+      currentImgScale = Math.min(4, Math.max(1, currentImgScale + delta));
+      activePreviewImg.style.transform = `scale(${currentImgScale})`;
+    }
+
+    function resetZoom() {
+      if (!activePreviewImg) return;
+      currentImgScale = 1;
+      activePreviewImg.style.transform = `scale(1)`;
+    }
+
+    function setupPinchZoom(img) {
+      let initialDistance = 0;
+      let startScale = 1;
+
+      img.addEventListener("touchstart", (e) => {
+        if (e.touches.length === 2) {
+          initialDistance = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          startScale = currentImgScale;
+        }
+      }, { passive: true });
+
+      img.addEventListener("touchmove", (e) => {
+        if (e.touches.length === 2) {
+          const dist = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          const scale = startScale * (dist / initialDistance);
+          currentImgScale = Math.min(4, Math.max(1, scale));
+          img.style.transform = `scale(${currentImgScale})`;
+        }
+      }, { passive: true });
     }
 
     function closePreview() {
       document.getElementById("previewModal").style.display = "none";
       document.getElementById("previewContainer").innerHTML = "";
+      document.getElementById("zoomControls").style.display = "none";
+      activePreviewImg = null;
+      currentImgScale = 1;
     }
 
     /* ================= CONTACTS HANDLER ================= */
@@ -976,7 +1181,6 @@
       return div.innerHTML;
     }
 
-    // Initialize DB on load
     initDB().catch(err => console.error("DB Init Error:", err));
   </script>
 </body>
