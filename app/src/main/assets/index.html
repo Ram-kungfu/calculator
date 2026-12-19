@@ -1049,71 +1049,75 @@
       });
     }
 
-    /* ================= EXPORT TO GALLERY ================= */
-    async function exportToGallery(id) {
-      try {
-        const items = await dbGetAll("files");
-        const item = items.find(f => f.id === id);
-        if (!item) return alert("फ़ाइल नहीं मिली");
+    /* ================= EXPORT TO GALLERY (NATIVE - GALLERY में सीधे सेव) ================= */
+async function exportToGallery(id) {
+  try {
+    const items = await dbGetAll("files");
+    const item = items.find(f => f.id === id);
+    if (!item) return alert("फ़ाइल नहीं मिली");
 
-        const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault में ओरिजिनल सुरक्षित रहेगी।`;
-        if (!confirm(confirmMsg)) return;
+    const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault में ओरिजिनल सुरक्षित रहेगी।`;
+    if (!confirm(confirmMsg)) return;
 
-        const url = URL.createObjectURL(item.blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = item.name;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const dataUrl = e.target.result;
+      const base64 = dataUrl.split(",")[1];
+      const mimeType = item.type || "application/octet-stream";
 
-        alert("✅ फ़ाइल डाउनलोड / गैलरी में सेव हो गई!\n\nनाम: " + item.name);
-      } catch (err) {
-        alert("❌ Error: " + err.message);
+      if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.saveToGallery === "function") {
+        const result = AndroidBridge.saveToGallery(base64, item.name, mimeType);
+        alert(result);
+      } else {
+        alert("⚠️ यह सुविधा सिर्फ APK में ही काम करती है।");
       }
-    }
+    };
+    reader.onerror = function() {
+      alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
+    };
+    reader.readAsDataURL(item.blob);
+  } catch (err) {
+    alert("❌ Error: " + err.message);
+  }
+}
 
-    /* ================= SHARE FILE ================= */
-    async function shareFile(id) {
-      try {
-        const items = await dbGetAll("files");
-        const item = items.find(f => f.id === id);
-        if (!item) return alert("फ़ाइल नहीं मिली");
+/* ================= SHARE FILE (NATIVE - सीधे WhatsApp/Telegram खुलेगा) ================= */
+async function shareFile(id) {
+  try {
+    const items = await dbGetAll("files");
+    const item = items.find(f => f.id === id);
+    if (!item) return alert("फ़ाइल नहीं मिली");
 
-        const file = new File([item.blob], item.name, { type: item.type || "application/octet-stream" });
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const dataUrl = e.target.result;
+      const base64 = dataUrl.split(",")[1];
+      const mimeType = item.type || "application/octet-stream";
 
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({
-            files: [file],
-            title: item.name,
-            text: "Vault से साझा की गई फ़ाइल"
-          });
-        } else {
-          const url = URL.createObjectURL(item.blob);
-          if (navigator.share) {
-            await navigator.share({
-              title: item.name,
-              text: "फ़ाइल: " + item.name,
-              url: url
-            });
-          } else {
-            await navigator.clipboard.writeText(url);
-            alert("✅ फ़ाइल लिंक कॉपी हो गया है, अब आप इसे कहीं भी पेस्ट करके शेयर कर सकते हैं।");
-          }
+      if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.shareFile === "function") {
+        const result = AndroidBridge.shareFile(base64, item.name, mimeType);
+        if (result && result.startsWith("❌")) {
+          alert(result);
         }
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          alert("❌ शेयर करने में समस्या: " + err.message);
-        }
+      } else {
+        alert("⚠️ शेयर सिर्फ APK में ही काम करता है।");
       }
-    }
+    };
+    reader.onerror = function() {
+      alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
+    };
+    reader.readAsDataURL(item.blob);
+  } catch (err) {
+    alert("❌ Error: " + err.message);
+  }
+}
 
-    async function deleteFile(id) {
-      if (!confirm("क्या आप इस फ़ाइल को vault से हमेशा के लिए हटाना चाहते हैं?")) return;
-      await dbDelete("files", id);
-      await loadFiles();
-    }
+/* ================= DELETE FILE ================= */
+async function deleteFile(id) {
+  if (!confirm("क्या आप इस फ़ाइल को vault से हमेशा के लिए हटाना चाहते हैं?")) return;
+  await dbDelete("files", id);
+  await loadFiles();
+}
 
     /* ================= PREVIEW WITH ZOOM, AUDIO PLAYER & APK INFO ================= */
     function openPreview(url, type, name = "", size = 0) {
