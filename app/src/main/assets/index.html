@@ -243,7 +243,6 @@
       color: #38bdf8;
     }
 
-    /* ================= FOLDER FILTER PILLS ================= */
     .folder-bar {
       display: flex;
       gap: 8px;
@@ -309,6 +308,19 @@
 
     .btn-primary:active {
       background: #0369a1;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      background: #475569;
+      color: #fff;
+      border: none;
+      padding: 9px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
     }
 
     .file-upload-label {
@@ -389,6 +401,7 @@
 
     .btn-dl { background: #10b981; }
     .btn-share { background: #6366f1; }
+    .btn-edit { background: #f59e0b; color: #000; }
     .btn-del { background: #ef4444; }
     .btn-call { background: #22c55e; }
 
@@ -400,7 +413,7 @@
       margin-bottom: 10px;
       display: flex;
       justify-content: space-between;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
     }
 
@@ -611,7 +624,6 @@
         <div class="card">
           <h3>फ़ाइल छुपाएँ (अपना फोल्डर चुनें)</h3>
 
-          <!-- अलग-अलग फोल्डर बार -->
           <div class="folder-bar">
             <button class="folder-pill active" data-folder="all" onclick="selectFolder('all', this)">📂 सभी</button>
             <button class="folder-pill" data-folder="image" onclick="selectFolder('image', this)">🖼️ फोटो</button>
@@ -638,12 +650,14 @@
         <div id="contactsList"></div>
       </div>
 
+      <!-- NOTES TAB WITH EDIT / ADD MORE -->
       <div id="notesTab" class="tab-panel">
         <div class="card">
-          <h3>सीक्रेट नोट / पासवर्ड लिखें</h3>
+          <h3 id="noteFormTitle">सीक्रेट नोट / पासवर्ड लिखें</h3>
           <input type="text" id="noteTitle" placeholder="टाइटल (जैसे: बैंक डिटेल / पासवर्ड)">
-          <textarea id="noteBody" rows="3" placeholder="यहाँ अपनी गुप्त जानकारी लिखें..."></textarea>
-          <button class="btn-primary" onclick="saveNote()">नोट सेव करें</button>
+          <textarea id="noteBody" rows="5" placeholder="यहाँ अपनी गुप्त जानकारी लिखें..."></textarea>
+          <button class="btn-primary" id="saveNoteBtn" onclick="saveNote()">नोट सेव करें</button>
+          <button class="btn-secondary" id="cancelEditBtn" onclick="cancelNoteEdit()" style="display:none;">एडिट रद्द करें</button>
         </div>
         <div id="notesList"></div>
       </div>
@@ -659,7 +673,7 @@
           <h3>स्टोरेज जानकारी</h3>
           <p class="status-note">• कैलकुलेटर में PIN डालकर <b>=</b> दबाने से यह लॉकर खुलता है।<br>
           • हर फ़ाइल अपने अलग फोल्डर (फोटो/वीडियो/ऑडियो/APK/दस्तावेज़) में रहेगी।<br>
-          • जब चाहें <b>📤 सेव</b> या <b>🔗 शेयर</b> दबाकर बाहर भेज सकते हैं।</p>
+          • नोट्स में <b>✏️ एडिट</b> दबाकर उसी नोट में नया पासवर्ड/जानकारी जोड़ सकते हैं।</p>
         </div>
       </div>
     </div>
@@ -684,7 +698,8 @@
 
     let currentImgScale = 1;
     let activePreviewImg = null;
-    let currentFolder = "all"; // all, image, video, audio, apk, doc
+    let currentFolder = "all";
+    let editingNoteId = null; // अगर कोई नोट एडिट हो रहा है
 
     function getSavedPin() {
       return localStorage.getItem(PIN_KEY);
@@ -912,6 +927,15 @@
       });
     }
 
+    function dbPut(storeName, data) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, "readwrite");
+        const req = tx.objectStore(storeName).put(data);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
     function dbGetAll(storeName) {
       return new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, "readonly");
@@ -946,7 +970,6 @@
       for (const file of files) {
         let folderType = detectFolderType(file.name, file.type || "");
 
-        // अगर यूजर ने कोई खास फोल्डर चुना है (all के अलावा), तो उसी में डालें
         if (currentFolder !== "all") {
           folderType = currentFolder;
         }
@@ -975,7 +998,6 @@
       let items = await dbGetAll("files");
       container.innerHTML = "";
 
-      // पुरानी फाइलों में folder टैग न हो तो ऑटो डिटेक्ट कर दें
       items = items.map(it => {
         if (!it.folder) {
           it.folder = detectFolderType(it.name, it.type || "");
@@ -983,7 +1005,6 @@
         return it;
       });
 
-      // फोल्डर के हिसाब से फ़िल्टर करें
       if (currentFolder !== "all") {
         items = items.filter(it => it.folder === currentFolder);
       }
@@ -1229,15 +1250,33 @@
       await loadContacts();
     }
 
-    /* ================= NOTES HANDLER ================= */
+    /* ================= NOTES HANDLER (ADD + EDIT / APPEND) ================= */
     async function saveNote() {
       const title = document.getElementById("noteTitle").value.trim();
       const body = document.getElementById("noteBody").value.trim();
       if (!title && !body) return;
       if (!db) await initDB();
-      await dbAdd("notes", { title: title || "बिना टाइटल", body, date: new Date().toLocaleDateString("hi-IN") });
-      document.getElementById("noteTitle").value = "";
-      document.getElementById("noteBody").value = "";
+
+      if (editingNoteId !== null) {
+        // पुराने नोट को अपडेट (एडिट/जोड़ें) करें
+        await dbPut("notes", {
+          id: editingNoteId,
+          title: title || "बिना टाइटल",
+          body: body,
+          date: new Date().toLocaleDateString("hi-IN")
+        });
+        cancelNoteEdit();
+        alert("✅ नोट अपडेट हो गया!");
+      } else {
+        // नया नोट जोड़ें
+        await dbAdd("notes", {
+          title: title || "बिना टाइटल",
+          body: body,
+          date: new Date().toLocaleDateString("hi-IN")
+        });
+        document.getElementById("noteTitle").value = "";
+        document.getElementById("noteBody").value = "";
+      }
       await loadNotes();
     }
 
@@ -1259,14 +1298,44 @@
             <div class="list-item-title">${escapeHtml(n.title)}</div>
             <div class="list-item-sub" style="white-space:pre-wrap; margin-top:4px;">${escapeHtml(n.body)}</div>
           </div>
-          <button class="btn-sm btn-del" style="flex:0 0 auto; padding:8px 12px;" onclick="deleteNote(${n.id})">हटाएँ</button>
+          <div style="display:flex; flex-direction:column; gap:6px; min-width:70px;">
+            <button class="btn-sm btn-edit" onclick="editNote(${n.id})" style="padding:8px 10px;">✏️ एडिट</button>
+            <button class="btn-sm btn-del" onclick="deleteNote(${n.id})" style="padding:8px 10px;">हटाएँ</button>
+          </div>
         `;
         container.appendChild(div);
       });
     }
 
+    async function editNote(id) {
+      const items = await dbGetAll("notes");
+      const note = items.find(n => n.id === id);
+      if (!note) return;
+
+      editingNoteId = id;
+      document.getElementById("noteFormTitle").textContent = "नोट एडिट / जोड़ें";
+      document.getElementById("noteTitle").value = note.title;
+      document.getElementById("noteBody").value = note.body;
+      document.getElementById("saveNoteBtn").textContent = "नोट अपडेट करें";
+      document.getElementById("cancelEditBtn").style.display = "block";
+
+      // ऊपर फॉर्म पर स्क्रॉल करें
+      document.querySelector(".vault-content").scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function cancelNoteEdit() {
+      editingNoteId = null;
+      document.getElementById("noteFormTitle").textContent = "सीक्रेट नोट / पासवर्ड लिखें";
+      document.getElementById("noteTitle").value = "";
+      document.getElementById("noteBody").value = "";
+      document.getElementById("saveNoteBtn").textContent = "नोट सेव करें";
+      document.getElementById("cancelEditBtn").style.display = "none";
+    }
+
     async function deleteNote(id) {
+      if (!confirm("क्या आप इस नोट को हमेशा के लिए हटाना चाहते हैं?")) return;
       await dbDelete("notes", id);
+      if (editingNoteId === id) cancelNoteEdit();
       await loadNotes();
     }
 
