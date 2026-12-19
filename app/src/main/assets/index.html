@@ -243,6 +243,39 @@
       color: #38bdf8;
     }
 
+    /* ================= FOLDER FILTER PILLS ================= */
+    .folder-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 6px;
+      scrollbar-width: none;
+    }
+    .folder-bar::-webkit-scrollbar {
+      display: none;
+    }
+
+    .folder-pill {
+      flex: 0 0 auto;
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #cbd5e1;
+      padding: 8px 14px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+
+    .folder-pill.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
     input[type="text"],
     input[type="tel"],
     input[type="password"],
@@ -392,6 +425,7 @@
       color: #64748b;
       padding: 24px 10px;
       font-size: 14px;
+      grid-column: span 2;
     }
 
     /* ================= ENHANCED PREVIEW MODAL ================= */
@@ -572,12 +606,24 @@
     </div>
 
     <div class="vault-content">
+      <!-- FILES TAB WITH FOLDERS -->
       <div id="filesTab" class="tab-panel active">
         <div class="card">
-          <h3>फोटो, वीडियो, ऑडियो, APK या कोई भी फ़ाइल छुपाएँ</h3>
-          <label for="fileInput" class="file-upload-label">+ फ़ाइल / फोटो / वीडियो / ऑडियो / APK जोड़ें</label>
+          <h3>फ़ाइल छुपाएँ (अपना फोल्डर चुनें)</h3>
+
+          <!-- अलग-अलग फोल्डर बार -->
+          <div class="folder-bar">
+            <button class="folder-pill active" data-folder="all" onclick="selectFolder('all', this)">📂 सभी</button>
+            <button class="folder-pill" data-folder="image" onclick="selectFolder('image', this)">🖼️ फोटो</button>
+            <button class="folder-pill" data-folder="video" onclick="selectFolder('video', this)">🎬 वीडियो</button>
+            <button class="folder-pill" data-folder="audio" onclick="selectFolder('audio', this)">🎵 ऑडियो</button>
+            <button class="folder-pill" data-folder="apk" onclick="selectFolder('apk', this)">📦 APK</button>
+            <button class="folder-pill" data-folder="doc" onclick="selectFolder('doc', this)">📄 दस्तावेज़</button>
+          </div>
+
+          <label for="fileInput" class="file-upload-label" id="uploadLabel">+ चुने हुए फोल्डर में फ़ाइल जोड़ें</label>
           <input type="file" id="fileInput" multiple onchange="handleFileUpload(event)">
-          <p class="status-note">🔒 यह डेटा 100% प्राइवेट (IndexedDB) में छुपा रहता है। APK फ़ाइल भी छुपाई जा सकती है—जब चाहें "📤 सेव" दबाकर डाउनलोड करके इंस्टॉल करें।</p>
+          <p class="status-note">🔒 फ़ाइल अपने-आप चुने हुए फोल्डर में छुप जाएगी (IndexedDB)। गैलरी/डाउनलोड में कुछ नहीं दिखेगा।</p>
         </div>
         <div id="filesList" class="media-grid"></div>
       </div>
@@ -612,8 +658,8 @@
         <div class="card">
           <h3>स्टोरेज जानकारी</h3>
           <p class="status-note">• कैलकुलेटर में PIN डालकर <b>=</b> दबाने से यह लॉकर खुलता है।<br>
-          • <b>लॉक करें</b> बटन दबाते ही यह वापस कैलकुलेटर बन जाता है।<br>
-          • यहाँ रखी फाइलें गैलरी में नहीं दिखतीं। जब चाहें <b>📤 सेव</b> या <b>🔗 शेयर</b> दबाकर बाहर भेज सकते हैं।</p>
+          • हर फ़ाइल अपने अलग फोल्डर (फोटो/वीडियो/ऑडियो/APK/दस्तावेज़) में रहेगी।<br>
+          • जब चाहें <b>📤 सेव</b> या <b>🔗 शेयर</b> दबाकर बाहर भेज सकते हैं।</p>
         </div>
       </div>
     </div>
@@ -638,6 +684,7 @@
 
     let currentImgScale = 1;
     let activePreviewImg = null;
+    let currentFolder = "all"; // all, image, video, audio, apk, doc
 
     function getSavedPin() {
       return localStorage.getItem(PIN_KEY);
@@ -802,6 +849,33 @@
       msg.style.color = "#4ade80";
     }
 
+    /* ================= FOLDER SELECTION ================= */
+    function detectFolderType(name, mime) {
+      const lower = name.toLowerCase();
+      if (mime.startsWith("image/") || /\.(jpg|jpeg|png|gif|webp|bmp|heic)$/i.test(lower)) return "image";
+      if (mime.startsWith("video/") || /\.(mp4|mkv|avi|mov|webm|3gp)$/i.test(lower)) return "video";
+      if (mime.startsWith("audio/") || /\.(mp3|m4a|wav|ogg|aac|opus|amr)$/i.test(lower)) return "audio";
+      if (lower.endsWith(".apk") || mime === "application/vnd.android.package-archive") return "apk";
+      return "doc";
+    }
+
+    function selectFolder(folder, btnEl) {
+      currentFolder = folder;
+      document.querySelectorAll(".folder-pill").forEach(p => p.classList.remove("active"));
+      btnEl.classList.add("active");
+
+      const labels = {
+        all: "+ सभी में नई फ़ाइल जोड़ें (ऑटो डिटेक्ट)",
+        image: "+ फोटो / इमेज जोड़ें",
+        video: "+ वीडियो जोड़ें",
+        audio: "+ ऑडियो / रिकॉर्डिंग जोड़ें",
+        apk: "+ APK / ऐप फ़ाइल जोड़ें",
+        doc: "+ दस्तावेज़ (PDF / DOC) जोड़ें"
+      };
+      document.getElementById("uploadLabel").textContent = labels[folder] || "+ फ़ाइल जोड़ें";
+      loadFiles();
+    }
+
     /* ================= INDEXED DB ================= */
     function initDB() {
       return new Promise((resolve, reject) => {
@@ -863,19 +937,27 @@
       await loadNotes();
     }
 
-    /* ================= FILES HANDLER (IMAGE / VIDEO / AUDIO / APK / DOCS) ================= */
+    /* ================= FILES HANDLER ================= */
     async function handleFileUpload(event) {
       const files = event.target.files;
       if (!files.length) return;
       if (!db) await initDB();
 
       for (const file of files) {
+        let folderType = detectFolderType(file.name, file.type || "");
+
+        // अगर यूजर ने कोई खास फोल्डर चुना है (all के अलावा), तो उसी में डालें
+        if (currentFolder !== "all") {
+          folderType = currentFolder;
+        }
+
         await dbAdd("files", {
           name: file.name,
           type: file.type || "application/octet-stream",
           size: file.size,
           blob: file,
-          date: new Date().toLocaleDateString("hi-IN")
+          date: new Date().toLocaleDateString("hi-IN"),
+          folder: folderType
         });
       }
       event.target.value = "";
@@ -890,11 +972,24 @@
 
     async function loadFiles() {
       const container = document.getElementById("filesList");
-      const items = await dbGetAll("files");
+      let items = await dbGetAll("files");
       container.innerHTML = "";
 
+      // पुरानी फाइलों में folder टैग न हो तो ऑटो डिटेक्ट कर दें
+      items = items.map(it => {
+        if (!it.folder) {
+          it.folder = detectFolderType(it.name, it.type || "");
+        }
+        return it;
+      });
+
+      // फोल्डर के हिसाब से फ़िल्टर करें
+      if (currentFolder !== "all") {
+        items = items.filter(it => it.folder === currentFolder);
+      }
+
       if (items.length === 0) {
-        container.innerHTML = '<div class="empty-msg" style="grid-column:span 2;">अभी कोई फ़ाइल सेव नहीं है।</div>';
+        container.innerHTML = '<div class="empty-msg">इस फोल्डर में अभी कोई फ़ाइल नहीं है।</div>';
         return;
       }
 
@@ -904,13 +999,13 @@
         card.className = "media-item";
 
         let previewHTML = "";
-        const isApk = item.name.toLowerCase().endsWith(".apk") || item.type === "application/vnd.android.package-archive";
+        const isApk = item.folder === "apk" || item.name.toLowerCase().endsWith(".apk");
 
-        if (item.type.startsWith("image/")) {
+        if (item.folder === "image") {
           previewHTML = `<img src="${url}" class="media-preview" onclick="openPreview('${url}', 'image')" alt="img">`;
-        } else if (item.type.startsWith("video/")) {
+        } else if (item.folder === "video") {
           previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'video')">🎬</div>`;
-        } else if (item.type.startsWith("audio/") || item.name.match(/\.(mp3|m4a|wav|ogg|aac|opus|amr)$/i)) {
+        } else if (item.folder === "audio") {
           previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'audio', '${escapeHtml(item.name)}')">🎵</div>`;
         } else if (isApk) {
           previewHTML = `<div class="media-preview" onclick="openPreview('${url}', 'apk', '${escapeHtml(item.name)}', ${item.size})">📦</div>`;
