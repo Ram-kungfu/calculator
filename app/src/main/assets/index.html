@@ -352,6 +352,7 @@
       overflow: hidden;
       display: flex;
       flex-direction: column;
+      position: relative;
     }
 
     .media-preview {
@@ -554,6 +555,50 @@
       margin-top: 6px;
       line-height: 1.5;
     }
+
+    /* ================= MULTI-SELECT CHECKBOX ================= */
+    .select-checkbox {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 24px;
+      height: 24px;
+      accent-color: #22c55e;
+      cursor: pointer;
+      z-index: 5;
+    }
+    .media-item.selected {
+      border: 2px solid #22c55e;
+      box-shadow: 0 0 10px #22c55e88;
+    }
+    .floating-action-bar {
+      display: none;
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      border: 1px solid #38bdf8;
+      border-radius: 14px;
+      padding: 10px 16px;
+      gap: 10px;
+      z-index: 900;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6);
+      align-items: center;
+    }
+    .floating-action-bar button {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .floating-action-bar .btn-del {
+      background: #ef4444;
+    }
   </style>
 </head>
 <body>
@@ -679,6 +724,14 @@
     </div>
   </div>
 
+  <!-- MULTI-SELECT FLOATING ACTION BAR -->
+  <div id="selectionBar" class="floating-action-bar">
+    <span id="selectedCount" style="font-size:13px; color:#38bdf8;">0 चुने</span>
+    <button onclick="shareSelected()">🔗 शेयर</button>
+    <button onclick="exportSelected()">📤 सेव</button>
+    <button class="btn-del" onclick="clearSelection()">✖ रद्द</button>
+  </div>
+
   <!-- FULLSCREEN MEDIA PREVIEW MODAL -->
   <div id="previewModal">
     <button class="close-modal" onclick="closePreview()">बंद करें ✕</button>
@@ -700,6 +753,7 @@
     let activePreviewImg = null;
     let currentFolder = "all";
     let editingNoteId = null; // अगर कोई नोट एडिट हो रहा है
+    let selectedFileIds = new Set(); // कई फ़ाइलें चुनने के लिए
 
     function getSavedPin() {
       return localStorage.getItem(PIN_KEY);
@@ -1011,6 +1065,7 @@
 
       if (items.length === 0) {
         container.innerHTML = '<div class="empty-msg">इस फोल्डर में अभी कोई फ़ाइल नहीं है।</div>';
+        updateSelectionBar();
         return;
       }
 
@@ -1018,6 +1073,7 @@
         const url = URL.createObjectURL(item.blob);
         const card = document.createElement("div");
         card.className = "media-item";
+        if (selectedFileIds.has(item.id)) card.classList.add("selected");
 
         let previewHTML = "";
         const isApk = item.folder === "apk" || item.name.toLowerCase().endsWith(".apk");
@@ -1035,6 +1091,9 @@
         }
 
         card.innerHTML = `
+          <input type="checkbox" class="select-checkbox" 
+                 ${selectedFileIds.has(item.id) ? "checked" : ""}
+                 onclick="toggleSelect(event, ${item.id})">
           ${previewHTML}
           <div class="media-info">
             <div class="media-name" title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</div>
@@ -1047,77 +1106,157 @@
         `;
         container.appendChild(card);
       });
+
+      updateSelectionBar();
     }
 
     /* ================= EXPORT TO GALLERY (NATIVE - GALLERY में सीधे सेव) ================= */
-async function exportToGallery(id) {
-  try {
-    const items = await dbGetAll("files");
-    const item = items.find(f => f.id === id);
-    if (!item) return alert("फ़ाइल नहीं मिली");
+    async function exportToGallery(id) {
+      try {
+        const items = await dbGetAll("files");
+        const item = items.find(f => f.id === id);
+        if (!item) return alert("फ़ाइल नहीं मिली");
 
-    const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault में ओरिजिनल सुरक्षित रहेगी।`;
-    if (!confirm(confirmMsg)) return;
+        const confirmMsg = `क्या आप "${item.name}" को फ़ोन की Gallery / Downloads में वापस भेजना चाहते हैं?\n\n⚠️ इसे फ़ोन में कोई भी देख सकेगा।\n✅ Vault में ओरिजिनल सुरक्षित रहेगी।`;
+        if (!confirm(confirmMsg)) return;
 
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const dataUrl = e.target.result;
-      const base64 = dataUrl.split(",")[1];
-      const mimeType = item.type || "application/octet-stream";
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const dataUrl = e.target.result;
+          const base64 = dataUrl.split(",")[1];
+          const mimeType = item.type || "application/octet-stream";
 
-      if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.saveToGallery === "function") {
-        const result = AndroidBridge.saveToGallery(base64, item.name, mimeType);
-        alert(result);
-      } else {
-        alert("⚠️ यह सुविधा सिर्फ APK में ही काम करती है।");
+          if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.saveToGallery === "function") {
+            const result = AndroidBridge.saveToGallery(base64, item.name, mimeType);
+            alert(result);
+          } else {
+            alert("⚠️ यह सुविधा सिर्फ APK में ही काम करती है।");
+          }
+        };
+        reader.onerror = function() {
+          alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
+        };
+        reader.readAsDataURL(item.blob);
+      } catch (err) {
+        alert("❌ Error: " + err.message);
       }
-    };
-    reader.onerror = function() {
-      alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
-    };
-    reader.readAsDataURL(item.blob);
-  } catch (err) {
-    alert("❌ Error: " + err.message);
-  }
-}
+    }
 
-/* ================= SHARE FILE (NATIVE - सीधे WhatsApp/Telegram खुलेगा) ================= */
-async function shareFile(id) {
-  try {
-    const items = await dbGetAll("files");
-    const item = items.find(f => f.id === id);
-    if (!item) return alert("फ़ाइल नहीं मिली");
+    /* ================= SHARE FILE (NATIVE - सीधे WhatsApp/Telegram खुलेगा) ================= */
+    async function shareFile(id) {
+      try {
+        const items = await dbGetAll("files");
+        const item = items.find(f => f.id === id);
+        if (!item) return alert("फ़ाइल नहीं मिली");
 
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const dataUrl = e.target.result;
-      const base64 = dataUrl.split(",")[1];
-      const mimeType = item.type || "application/octet-stream";
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const dataUrl = e.target.result;
+          const base64 = dataUrl.split(",")[1];
+          const mimeType = item.type || "application/octet-stream";
 
-      if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.shareFile === "function") {
-        const result = AndroidBridge.shareFile(base64, item.name, mimeType);
-        if (result && result.startsWith("❌")) {
-          alert(result);
-        }
-      } else {
-        alert("⚠️ शेयर सिर्फ APK में ही काम करता है।");
+          if (typeof AndroidBridge !== "undefined" && typeof AndroidBridge.shareFile === "function") {
+            const result = AndroidBridge.shareFile(base64, item.name, mimeType);
+            if (result && result.startsWith("❌")) {
+              alert(result);
+            }
+          } else {
+            alert("⚠️ शेयर सिर्फ APK में ही काम करता है।");
+          }
+        };
+        reader.onerror = function() {
+          alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
+        };
+        reader.readAsDataURL(item.blob);
+      } catch (err) {
+        alert("❌ Error: " + err.message);
       }
-    };
-    reader.onerror = function() {
-      alert("❌ फ़ाइल पढ़ने में त्रुटि हुई");
-    };
-    reader.readAsDataURL(item.blob);
-  } catch (err) {
-    alert("❌ Error: " + err.message);
-  }
-}
+    }
 
-/* ================= DELETE FILE ================= */
-async function deleteFile(id) {
-  if (!confirm("क्या आप इस फ़ाइल को vault से हमेशा के लिए हटाना चाहते हैं?")) return;
-  await dbDelete("files", id);
-  await loadFiles();
-}
+    /* ================= DELETE FILE ================= */
+    async function deleteFile(id) {
+      if (!confirm("क्या आप इस फ़ाइल को vault से हमेशा के लिए हटाना चाहते हैं?")) return;
+      await dbDelete("files", id);
+      selectedFileIds.delete(id);
+      await loadFiles();
+    }
+
+    /* ================= MULTI-SELECT LOGIC ================= */
+    function toggleSelect(event, id) {
+      event.stopPropagation();
+      if (selectedFileIds.has(id)) {
+        selectedFileIds.delete(id);
+      } else {
+        selectedFileIds.add(id);
+      }
+      loadFiles();
+    }
+
+    function updateSelectionBar() {
+      const bar = document.getElementById("selectionBar");
+      const countEl = document.getElementById("selectedCount");
+      if (selectedFileIds.size > 0) {
+        bar.style.display = "flex";
+        countEl.textContent = selectedFileIds.size + " चुने गए";
+      } else {
+        bar.style.display = "none";
+      }
+    }
+
+    function clearSelection() {
+      selectedFileIds.clear();
+      loadFiles();
+    }
+
+    async function exportSelected() {
+      if (selectedFileIds.size === 0) return alert("पहले फ़ाइलें चुनें");
+      const items = await dbGetAll("files");
+      const chosen = items.filter(i => selectedFileIds.has(i.id));
+      if (!confirm(chosen.length + " फ़ाइलें Gallery/Downloads में सेव करें?")) return;
+
+      for (const item of chosen) {
+        await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = function(e) {
+            const base64 = e.target.result.split(",")[1];
+            const mimeType = item.type || "application/octet-stream";
+            if (typeof AndroidBridge !== "undefined" && AndroidBridge.saveToGallery) {
+              AndroidBridge.saveToGallery(base64, item.name, mimeType);
+            }
+            resolve();
+          };
+          reader.readAsDataURL(item.blob);
+        });
+      }
+      alert("✅ " + chosen.length + " फ़ाइलें Gallery में सेव हो गईं!");
+      clearSelection();
+    }
+
+    async function shareSelected() {
+      if (selectedFileIds.size === 0) return alert("पहले फ़ाइलें चुनें");
+      const items = await dbGetAll("files");
+      const chosen = items.filter(i => selectedFileIds.has(i.id));
+      if (chosen.length === 1) {
+        return shareFile(chosen[0].id);
+      }
+
+      alert("⚠️ एक साथ कई फ़ाइलें शेयर करने के लिए एक-एक करके भेजें। पहली फ़ाइल भेजी जा रही है...");
+      for (const item of chosen) {
+        await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = function(e) {
+            const base64 = e.target.result.split(",")[1];
+            const mimeType = item.type || "application/octet-stream";
+            if (typeof AndroidBridge !== "undefined" && AndroidBridge.shareFile) {
+              AndroidBridge.shareFile(base64, item.name, mimeType);
+            }
+            resolve();
+          };
+          reader.readAsDataURL(item.blob);
+        });
+      }
+      clearSelection();
+    }
 
     /* ================= PREVIEW WITH ZOOM, AUDIO PLAYER & APK INFO ================= */
     function openPreview(url, type, name = "", size = 0) {
@@ -1262,7 +1401,6 @@ async function deleteFile(id) {
       if (!db) await initDB();
 
       if (editingNoteId !== null) {
-        // पुराने नोट को अपडेट (एडिट/जोड़ें) करें
         await dbPut("notes", {
           id: editingNoteId,
           title: title || "बिना टाइटल",
@@ -1272,7 +1410,6 @@ async function deleteFile(id) {
         cancelNoteEdit();
         alert("✅ नोट अपडेट हो गया!");
       } else {
-        // नया नोट जोड़ें
         await dbAdd("notes", {
           title: title || "बिना टाइटल",
           body: body,
@@ -1323,7 +1460,6 @@ async function deleteFile(id) {
       document.getElementById("saveNoteBtn").textContent = "नोट अपडेट करें";
       document.getElementById("cancelEditBtn").style.display = "block";
 
-      // ऊपर फॉर्म पर स्क्रॉल करें
       document.querySelector(".vault-content").scrollTo({ top: 0, behavior: "smooth" });
     }
 
